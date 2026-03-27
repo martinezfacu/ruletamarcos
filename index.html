@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Spin The Wheel</title>
+  <title>Girar la Rueda</title>
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Montserrat:wght@600;700&display=swap');
 
@@ -14,7 +14,7 @@
     }
 
     body {
-      background: #1a0a2e;
+      background: #2d0808;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -41,7 +41,7 @@
     /* Slot machine wrapper */
     .slot-wrapper {
       position: relative;
-      width: 480px;
+      width: 720px;
     }
 
     /* Arrow buttons */
@@ -57,24 +57,24 @@
       align-items: center;
     }
 
-    .arrow-left  { left: -42px; }
-    .arrow-right { right: -42px; }
+    .arrow-left  { left: -56px; }
+    .arrow-right { right: -56px; }
 
     .arrow svg {
-      width: 32px;
-      height: 32px;
+      width: 48px;
+      height: 48px;
       fill: #DC143C;
       filter: drop-shadow(0 0 8px rgba(220,20,60,0.8));
     }
 
     /* Slot machine body */
     .slot-machine {
-      background: #0e0620;
+      background: #1a0404;
       border: 2px solid #DC143C;
       border-radius: 6px;
       overflow: hidden;
       box-shadow:
-        0 0 0 1px #1a0a2e,
+        0 0 0 1px #2d0808,
         0 0 30px rgba(220, 20, 60, 0.35),
         inset 0 0 20px rgba(0,0,0,0.6);
       position: relative;
@@ -92,7 +92,7 @@
 
     /* Viewport showing 3 rows */
     .slot-viewport {
-      height: 180px;
+      height: 270px;
       position: relative;
       overflow: hidden;
     }
@@ -104,7 +104,7 @@
       top: 50%;
       left: 0;
       right: 0;
-      height: 60px;
+      height: 90px;
       transform: translateY(-50%);
       background: rgba(220, 20, 60, 0.08);
       border-top: 1px solid rgba(220, 20, 60, 0.4);
@@ -120,10 +120,10 @@
       inset: 0;
       background:
         linear-gradient(to bottom,
-          #0e0620 0%,
+          #1a0404 0%,
           transparent 30%,
           transparent 70%,
-          #0e0620 100%);
+          #1a0404 100%);
       z-index: 3;
       pointer-events: none;
     }
@@ -137,17 +137,17 @@
     }
 
     .slot-item {
-      height: 60px;
+      height: 90px;
       display: flex;
       align-items: center;
       justify-content: center;
-      font-size: 0.95rem;
+      font-size: 1.1rem;
       font-weight: 600;
       letter-spacing: 0.06em;
       text-transform: uppercase;
-      color: #d0b8ff;
+      color: #e8b0b0;
       text-align: center;
-      padding: 0 16px;
+      padding: 0 24px;
       user-select: none;
     }
 
@@ -209,7 +209,7 @@
 </head>
 <body>
   <div class="container">
-    <div class="title">SPIN THE WHEEL</div>
+    <div class="title">GIRAR LA RUEDA</div>
 
     <div class="slot-wrapper">
       <!-- Left arrow -->
@@ -231,7 +231,7 @@
 
     <div class="result-banner" id="resultBanner">¡Personaje de marca!</div>
 
-    <button class="spin-btn" id="spinBtn" onclick="spin()">SPIN</button>
+    <button class="spin-btn" id="spinBtn" onclick="spin()">GIRAR</button>
   </div>
 
   <script>
@@ -250,44 +250,88 @@
     ];
 
     const WINNER = "Personaje de marca";
-    const ITEM_H = 60; // px per row
+    const ITEM_H = 90; // px per row (50% bigger)
+    const VIEWPORT_H = 270;
 
     const track = document.getElementById("slotTrack");
     const btn = document.getElementById("spinBtn");
     const banner = document.getElementById("resultBanner");
 
-    // Build a long list: shuffle decoys + guaranteed winner at the end
+    // ─── Web Audio spinning sound ───────────────────────────────────────────
+    let audioCtx = null;
+
+    function getAudioCtx() {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      return audioCtx;
+    }
+
+    function playSpinSound(duration) {
+      const ctx = getAudioCtx();
+      const totalTime = duration / 1000; // seconds
+
+      // Schedule a series of "tick" clicks that start fast and slow down
+      // Fast phase: many ticks; Slow phase: fewer ticks with bigger gaps
+      const ticks = [];
+
+      // Build tick timestamps using easing: fast at start, slow at end
+      // We invert the easing so tick interval grows over time
+      const totalTicks = 60;
+      for (let i = 0; i < totalTicks; i++) {
+        // normalised position along time axis using ease-in curve
+        const t = Math.pow(i / totalTicks, 0.4);
+        ticks.push(t * totalTime);
+      }
+
+      ticks.forEach((t) => {
+        const startAt = ctx.currentTime + t;
+
+        // Oscillator for the "click" sound
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+
+        osc.type = 'square';
+        osc.frequency.setValueAtTime(180 + Math.random() * 40, startAt);
+
+        gain.gain.setValueAtTime(0, startAt);
+        gain.gain.linearRampToValueAtTime(0.18, startAt + 0.003);
+        gain.gain.exponentialRampToValueAtTime(0.001, startAt + 0.06);
+
+        osc.start(startAt);
+        osc.stop(startAt + 0.07);
+      });
+    }
+
+    // ─── Build items list ───────────────────────────────────────────────────
     function buildItems() {
-      // We'll display ~40 items then land on winner
       const pool = [...OPTIONS];
       const items = [];
-      // Fill 38 random items from pool (avoid winner at positions -2 and -1)
       for (let i = 0; i < 38; i++) {
         let pick;
         do {
           pick = pool[Math.floor(Math.random() * pool.length)];
-        } while (i >= 36 && pick === WINNER); // avoid winner near the end (decoys)
+        } while (i >= 36 && pick === WINNER);
         items.push(pick);
       }
-      // Last item is always the winner (center row)
       items.push(WINNER);
-      // Add 1 more after so winner sits in the middle of the 3-row viewport
       items.push(pool[Math.floor(Math.random() * pool.length)]);
       return items;
     }
 
     function renderItems(items) {
       track.innerHTML = "";
-      items.forEach((text, i) => {
+      items.forEach((text) => {
         const div = document.createElement("div");
         div.className = "slot-item" + (text === WINNER ? " winner" : "");
         div.textContent = text;
         track.appendChild(div);
       });
-      // Set total height
       track.style.height = items.length * ITEM_H + "px";
     }
 
+    // ─── Spin ───────────────────────────────────────────────────────────────
     function spin() {
       btn.disabled = true;
       banner.classList.remove("show");
@@ -295,29 +339,23 @@
       const items = buildItems();
       renderItems(items);
 
-      // Winner is at index items.length - 2 (0-based)
       const winnerIndex = items.length - 2;
-      // We want the winner row centered in the 180px viewport (center = 90px)
-      // top of winner row = winnerIndex * ITEM_H
-      // to center it: translateY = -(winnerIndex * ITEM_H - (viewportH/2 - ITEM_H/2))
-      const viewportH = 180;
-      const targetY = -(winnerIndex * ITEM_H - (viewportH / 2 - ITEM_H / 2));
+      const targetY = -(winnerIndex * ITEM_H - (VIEWPORT_H / 2 - ITEM_H / 2));
 
-      // Start just below viewport
       track.style.transition = "none";
       track.style.transform = `translateY(0px)`;
+      track.getBoundingClientRect(); // force reflow
 
-      // Force reflow
-      track.getBoundingClientRect();
+      const totalDuration = 4200;
 
-      // Animate with custom easing
-      const totalDuration = 4200; // ms
+      // Start spinning sound
+      playSpinSound(totalDuration);
+
       const startTime = performance.now();
       const startY = 0;
       const endY = targetY;
 
       function easeOut(t) {
-        // Cubic ease-out for slot effect
         return 1 - Math.pow(1 - t, 3);
       }
 
@@ -331,7 +369,6 @@
         if (t < 1) {
           requestAnimationFrame(animate);
         } else {
-          // Done
           track.style.transform = `translateY(${endY}px)`;
           banner.classList.add("show");
           btn.disabled = false;
@@ -341,12 +378,11 @@
       requestAnimationFrame(animate);
     }
 
-    // Initial render (idle state showing options)
+    // ─── Initial idle render ────────────────────────────────────────────────
     (function initIdle() {
       const idle = [...OPTIONS, ...OPTIONS.slice(0, 3)];
       renderItems(idle);
-      // Position so first item is centered
-      track.style.transform = `translateY(${-(OPTIONS.length * ITEM_H - (180 / 2 - ITEM_H / 2))}px)`;
+      track.style.transform = `translateY(${-(OPTIONS.length * ITEM_H - (VIEWPORT_H / 2 - ITEM_H / 2))}px)`;
     })();
   </script>
 </body>
