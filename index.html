@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Spin The Wheel</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Montserrat:wght@600;700&display=swap');
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      background: #1a0a2e;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      font-family: 'Montserrat', sans-serif;
+      overflow: hidden;
+    }
+
+    .container {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 28px;
+    }
+
+    .title {
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: 2.8rem;
+      letter-spacing: 0.18em;
+      color: #ffffff;
+      text-shadow: 0 0 24px rgba(220, 20, 60, 0.6);
+    }
+
+    /* Slot machine wrapper */
+    .slot-wrapper {
+      position: relative;
+      width: 480px;
+    }
+
+    /* Arrow buttons */
+    .arrow {
+      position: absolute;
+      top: 50%;
+      transform: translateY(-50%);
+      z-index: 10;
+      background: none;
+      border: none;
+      cursor: default;
+      display: flex;
+      align-items: center;
+    }
+
+    .arrow-left  { left: -42px; }
+    .arrow-right { right: -42px; }
+
+    .arrow svg {
+      width: 32px;
+      height: 32px;
+      fill: #DC143C;
+      filter: drop-shadow(0 0 8px rgba(220,20,60,0.8));
+    }
+
+    /* Slot machine body */
+    .slot-machine {
+      background: #0e0620;
+      border: 2px solid #DC143C;
+      border-radius: 6px;
+      overflow: hidden;
+      box-shadow:
+        0 0 0 1px #1a0a2e,
+        0 0 30px rgba(220, 20, 60, 0.35),
+        inset 0 0 20px rgba(0,0,0,0.6);
+      position: relative;
+    }
+
+    /* Top and bottom red stripe */
+    .slot-machine::before,
+    .slot-machine::after {
+      content: '';
+      display: block;
+      height: 3px;
+      background: #DC143C;
+      box-shadow: 0 0 12px rgba(220,20,60,0.9);
+    }
+
+    /* Viewport showing 3 rows */
+    .slot-viewport {
+      height: 180px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    /* Highlight on center row */
+    .slot-viewport::before {
+      content: '';
+      position: absolute;
+      top: 50%;
+      left: 0;
+      right: 0;
+      height: 60px;
+      transform: translateY(-50%);
+      background: rgba(220, 20, 60, 0.08);
+      border-top: 1px solid rgba(220, 20, 60, 0.4);
+      border-bottom: 1px solid rgba(220, 20, 60, 0.4);
+      z-index: 2;
+      pointer-events: none;
+    }
+
+    /* Top/bottom fade */
+    .slot-viewport::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background:
+        linear-gradient(to bottom,
+          #0e0620 0%,
+          transparent 30%,
+          transparent 70%,
+          #0e0620 100%);
+      z-index: 3;
+      pointer-events: none;
+    }
+
+    .slot-track {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      will-change: transform;
+    }
+
+    .slot-item {
+      height: 60px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.95rem;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: #d0b8ff;
+      text-align: center;
+      padding: 0 16px;
+      user-select: none;
+    }
+
+    .slot-item.winner {
+      color: #ffffff;
+      text-shadow: 0 0 12px rgba(220,20,60,0.9);
+    }
+
+    /* Spin button */
+    .spin-btn {
+      background: #DC143C;
+      color: #fff;
+      border: none;
+      border-radius: 50px;
+      padding: 14px 52px;
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: 1.6rem;
+      letter-spacing: 0.2em;
+      cursor: pointer;
+      box-shadow:
+        0 4px 24px rgba(220, 20, 60, 0.6),
+        0 0 0 2px rgba(220,20,60,0.3);
+      transition: transform 0.1s, box-shadow 0.1s;
+    }
+
+    .spin-btn:hover {
+      box-shadow:
+        0 6px 32px rgba(220, 20, 60, 0.8),
+        0 0 0 3px rgba(220,20,60,0.4);
+      transform: translateY(-2px);
+    }
+
+    .spin-btn:active {
+      transform: translateY(0);
+    }
+
+    .spin-btn:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    /* Result banner */
+    .result-banner {
+      height: 28px;
+      font-size: 0.8rem;
+      letter-spacing: 0.12em;
+      color: #DC143C;
+      font-weight: 700;
+      text-transform: uppercase;
+      opacity: 0;
+      transition: opacity 0.4s;
+    }
+
+    .result-banner.show {
+      opacity: 1;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="title">SPIN THE WHEEL</div>
+
+    <div class="slot-wrapper">
+      <!-- Left arrow -->
+      <div class="arrow arrow-left">
+        <svg viewBox="0 0 24 24"><polygon points="15,4 7,12 15,20"/></svg>
+      </div>
+
+      <div class="slot-machine">
+        <div class="slot-viewport">
+          <div class="slot-track" id="slotTrack"></div>
+        </div>
+      </div>
+
+      <!-- Right arrow -->
+      <div class="arrow arrow-right">
+        <svg viewBox="0 0 24 24"><polygon points="9,4 17,12 9,20"/></svg>
+      </div>
+    </div>
+
+    <div class="result-banner" id="resultBanner">¡Personaje de marca!</div>
+
+    <button class="spin-btn" id="spinBtn" onclick="spin()">SPIN</button>
+  </div>
+
+  <script>
+    const OPTIONS = [
+      "Personaje de marca",
+      "Por qué no crecés",
+      "Cómo elegir tu nicho",
+      "El error del contenido perfecto",
+      "Cómo construir autoridad",
+      "Qué es el DDM",
+      "Personaje de marca",
+      "Por qué comprarte a vos",
+      "Consistencia vs. calidad",
+      "El problema del algoritmo",
+      "Cómo fijar precios",
+    ];
+
+    const WINNER = "Personaje de marca";
+    const ITEM_H = 60; // px per row
+
+    const track = document.getElementById("slotTrack");
+    const btn = document.getElementById("spinBtn");
+    const banner = document.getElementById("resultBanner");
+
+    // Build a long list: shuffle decoys + guaranteed winner at the end
+    function buildItems() {
+      // We'll display ~40 items then land on winner
+      const pool = [...OPTIONS];
+      const items = [];
+      // Fill 38 random items from pool (avoid winner at positions -2 and -1)
+      for (let i = 0; i < 38; i++) {
+        let pick;
+        do {
+          pick = pool[Math.floor(Math.random() * pool.length)];
+        } while (i >= 36 && pick === WINNER); // avoid winner near the end (decoys)
+        items.push(pick);
+      }
+      // Last item is always the winner (center row)
+      items.push(WINNER);
+      // Add 1 more after so winner sits in the middle of the 3-row viewport
+      items.push(pool[Math.floor(Math.random() * pool.length)]);
+      return items;
+    }
+
+    function renderItems(items) {
+      track.innerHTML = "";
+      items.forEach((text, i) => {
+        const div = document.createElement("div");
+        div.className = "slot-item" + (text === WINNER ? " winner" : "");
+        div.textContent = text;
+        track.appendChild(div);
+      });
+      // Set total height
+      track.style.height = items.length * ITEM_H + "px";
+    }
+
+    function spin() {
+      btn.disabled = true;
+      banner.classList.remove("show");
+
+      const items = buildItems();
+      renderItems(items);
+
+      // Winner is at index items.length - 2 (0-based)
+      const winnerIndex = items.length - 2;
+      // We want the winner row centered in the 180px viewport (center = 90px)
+      // top of winner row = winnerIndex * ITEM_H
+      // to center it: translateY = -(winnerIndex * ITEM_H - (viewportH/2 - ITEM_H/2))
+      const viewportH = 180;
+      const targetY = -(winnerIndex * ITEM_H - (viewportH / 2 - ITEM_H / 2));
+
+      // Start just below viewport
+      track.style.transition = "none";
+      track.style.transform = `translateY(0px)`;
+
+      // Force reflow
+      track.getBoundingClientRect();
+
+      // Animate with custom easing
+      const totalDuration = 4200; // ms
+      const startTime = performance.now();
+      const startY = 0;
+      const endY = targetY;
+
+      function easeOut(t) {
+        // Cubic ease-out for slot effect
+        return 1 - Math.pow(1 - t, 3);
+      }
+
+      function animate(now) {
+        const elapsed = now - startTime;
+        const t = Math.min(elapsed / totalDuration, 1);
+        const easedT = easeOut(t);
+        const currentY = startY + (endY - startY) * easedT;
+        track.style.transform = `translateY(${currentY}px)`;
+
+        if (t < 1) {
+          requestAnimationFrame(animate);
+        } else {
+          // Done
+          track.style.transform = `translateY(${endY}px)`;
+          banner.classList.add("show");
+          btn.disabled = false;
+        }
+      }
+
+      requestAnimationFrame(animate);
+    }
+
+    // Initial render (idle state showing options)
+    (function initIdle() {
+      const idle = [...OPTIONS, ...OPTIONS.slice(0, 3)];
+      renderItems(idle);
+      // Position so first item is centered
+      track.style.transform = `translateY(${-(OPTIONS.length * ITEM_H - (180 / 2 - ITEM_H / 2))}px)`;
+    })();
+  </script>
+</body>
+</html>
